@@ -20,10 +20,22 @@ category/disclosure rules, deleted/orphan owners, cache/HEAD/range/conditional
 semantics, raw repeated/encoded/separator aliases, legacy URL/Markdown/topology
 compatibility, request-Host independence and topology ownership/deletion.
 
-The SQLite dependency is test-only. Production remains PostgreSQL; the fixture also
-checks Npgsql SQL translation without opening a PostgreSQL connection. Production
-cookie/antiforgery integration, Linux filesystem behavior, reverse-proxy/CDN cache
-configuration and the inventory of actual old files require deployment acceptance.
+SQLite is test-only. The default test also checks Npgsql translation of ordinary
+visibility filters. To exercise the actual legacy-reference query on PostgreSQL,
+run the same fixture with `--postgres` on a Docker **internal** test network,
+with a fresh ephemeral PostgreSQL 15 service aliased `legacy-media-db`, database
+and username `legacy_media_fixture`, and the same fresh 32-hex-character
+`LEGACY_UPLOAD_TEST_DB_PASSWORD` as the test database password. Do not attach to
+a live database. The test creates its own rows and publishes no host ports.
+
+The fixture checks the SQL-read budget through actual HTTP responses: at most two
+reads for a recognized legacy owner set, one for no owners, and none for an
+authenticated preview. `--query-baseline` reports the counts without enforcing
+the new budget, for an isolated earlier source snapshot with the same fixture.
+The tests include shared owners with coinciding IDs in separate tables, an
+unknown owner, and immediate denial when the referenced category becomes private.
+Production cookie/antiforgery and reverse-proxy/CDN cache configuration still
+require deployment acceptance.
 
 ## Deployment contract
 
@@ -41,6 +53,11 @@ configuration and the inventory of actual old files require deployment acceptanc
 - Any restricted owner blocks a shared **legacy** file. A public page cannot override
   a private authoritative Media owner. New topology uploads have an owner-specific
   Media record and require an active saved topology reference before public access.
+- Legacy ownership uses one projected query followed by one batched visibility
+  query using the existing EF query filters. No ownership or visibility decisions
+  are cached. Legacy references still have to be matched, including encoded URLs,
+  Markdown and JSON; this is a query-count and projection improvement, not a
+  persistent reverse index or a workload limit.
 - Responses to uploads use private/no-store headers. Purge previously cached upload
   URLs at any caching proxy during deployment: prior downloads/cached copies cannot
   be recalled by an application change.

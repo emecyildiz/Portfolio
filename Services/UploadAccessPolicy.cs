@@ -48,45 +48,106 @@ public sealed class UploadAccessPolicy(AppDbContext db, IConfiguration configura
             return RefersTo(cv, path);
         }
 
-        // Legacy files may predate Media ownership (topology, manual covers, diagrams,
-        // schematics and Markdown). Inspect their real references, not just a filename
-        // substring. Any restricted owner blocks a shared legacy asset conservatively.
-        var owners = new HashSet<(string Type, int Id)>();
-        foreach (var media in await db.Media.AsNoTracking().ToListAsync(ct))
-            if (RefersTo(media.Url, path)) owners.Add((media.EntityType, media.EntityId));
-
-        foreach (var p in await db.Projects.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content, p.ExtraData }).ToListAsync(ct))
-        {
-            var schematic = GetSchematicUrl(p.ExtraData);
-            if (RefersTo(p.CoverImageUrl, path) || RefersTo(schematic, path) || MarkdownRefersTo(p.Content, path))
-                owners.Add(("project", p.Id));
-        }
-        foreach (var p in await db.SecurityResearches.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content }).ToListAsync(ct))
-            if (RefersTo(p.CoverImageUrl, path) || MarkdownRefersTo(p.Content, path)) owners.Add(("security_research", p.Id));
-        foreach (var p in await db.HomelabPosts.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content, p.NetworkDiagramUrl, p.NetworkTopology }).ToListAsync(ct))
-            if (RefersTo(p.CoverImageUrl, path) || RefersTo(p.NetworkDiagramUrl, path) ||
-                TopologyRefersTo(p.NetworkTopology, path) || MarkdownRefersTo(p.Content, path)) owners.Add(("homelab_post", p.Id));
-        foreach (var p in await db.BlogPosts.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content }).ToListAsync(ct))
-            if (RefersTo(p.CoverImageUrl, path) || MarkdownRefersTo(p.Content, path)) owners.Add(("blog_post", p.Id));
-        foreach (var p in await db.TeamProjects.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content }).ToListAsync(ct))
-            if (RefersTo(p.CoverImageUrl, path) || MarkdownRefersTo(p.Content, path)) owners.Add(("team_project", p.Id));
-        foreach (var p in await db.Pages.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.CoverImageUrl, p.Content }).ToListAsync(ct))
-            if (RefersTo(p.CoverImageUrl, path) || MarkdownRefersTo(p.Content, path)) owners.Add(("page", p.Id));
-        foreach (var p in await db.Certificates.IgnoreQueryFilters().AsNoTracking()
-                     .Select(p => new { p.Id, p.ImageUrl }).ToListAsync(ct))
-            if (RefersTo(p.ImageUrl, path)) owners.Add(("certificate", p.Id));
-
-        if (owners.Count == 0) return false;
-        foreach (var owner in owners)
-            if (!await IsPublicAsync(owner.Type, owner.Id, ct)) return false;
-        return true;
+        return await CanReadLegacyAsync(path, ct);
     }
+
+    private async Task<bool> CanReadLegacyAsync(string path, CancellationToken ct)
+    {
+        // Read all ownership candidates, including restricted ones, in one projected
+        // query. Do not prefilter by part of the URL: valid encoded, relative and
+        // Markdown references can differ from the requested path on disk.
+        var owners = new HashSet<(string Type, int Id)>();
+        await foreach (var row in LegacyReferences().AsAsyncEnumerable().WithCancellation(ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!RefersTo(row.Url, path) && !RefersTo(row.DiagramUrl, path) &&
+                !JsonRefersTo(row, path) && !MarkdownRefersTo(row.Markdown, path))
+                continue;
+            owners.Add((row.Type == "homelab_topology" ? "homelab_post" : row.Type, row.Id));
+        }
+
+        if (owners.Count == 0)
+            return false;
+
+        // Keep visibility in a separate, filtered statement. Adding it to the
+        // unfiltered references query would let IgnoreQueryFilters affect it too.
+        // Branches are unique per owner type and ID, so the count must equal the
+        // entire owner set. A single private, deleted or unknown owner denies access.
+        IQueryable<int>? visible = null;
+        foreach (var group in owners.GroupBy(owner => owner.Type))
+        {
+            var ids = group.Select(owner => owner.Id).ToArray();
+            IQueryable<int>? branch = group.Key switch
+            {
+                "project" => db.Projects.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "security_research" => db.SecurityResearches.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "homelab_post" => db.HomelabPosts.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "blog_post" => db.BlogPosts.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "team_project" => db.TeamProjects.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "page" => db.Pages.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                "certificate" => db.Certificates.Where(p => ids.Contains(p.Id)).Select(p => p.Id),
+                _ => null
+            };
+            if (branch is null)
+                return false;
+            visible = visible is null ? branch : visible.Concat(branch);
+        }
+        return visible is not null && await visible.CountAsync(ct) == owners.Count;
+    }
+
+    private bool JsonRefersTo(LegacyReference row, string path) =>
+        row.Json is not null && (row.Type switch
+        {
+            "project" => RefersTo(GetSchematicUrl(row.Json), path),
+            "homelab_post" => TopologyRefersTo(row.Json, path),
+            _ => false
+        });
+
+    // Select only reference-bearing data, not the full entities.
+    private sealed class LegacyReference
+    {
+        public required string Type { get; init; }
+        public int Id { get; init; }
+        public string? Url { get; init; }
+        public string? Markdown { get; init; }
+        public string? DiagramUrl { get; init; }
+        public string? Json { get; init; }
+    }
+
+    // Start the UNION with its two actual JSONB operands. PostgreSQL resolves
+    // pairs from left to right and can otherwise infer text for a NULL-only column.
+    private IQueryable<LegacyReference> LegacyReferences() =>
+        db.Projects.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "" || p.ExtraData != null)
+            .Select(p => new LegacyReference { Type = "project", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = null, Json = p.ExtraData })
+        .Concat(db.HomelabPosts.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "" || p.NetworkDiagramUrl != null || p.NetworkTopology != null)
+            .Select(p => new LegacyReference { Type = "homelab_post", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = p.NetworkDiagramUrl, Json = p.NetworkTopology }))
+        .Concat(db.Media.AsNoTracking().Where(m => m.Url != "")
+            .Select(m => new LegacyReference { Type = m.EntityType, Id = m.EntityId, Url = m.Url,
+                Markdown = null, DiagramUrl = null, Json = null }))
+        .Concat(db.SecurityResearches.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "")
+            .Select(p => new LegacyReference { Type = "security_research", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = null, Json = null }))
+        .Concat(db.BlogPosts.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "")
+            .Select(p => new LegacyReference { Type = "blog_post", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = null, Json = null }))
+        .Concat(db.TeamProjects.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "")
+            .Select(p => new LegacyReference { Type = "team_project", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = null, Json = null }))
+        .Concat(db.Pages.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.CoverImageUrl != null || p.Content != "")
+            .Select(p => new LegacyReference { Type = "page", Id = p.Id, Url = p.CoverImageUrl,
+                Markdown = p.Content, DiagramUrl = null, Json = null }))
+        .Concat(db.Certificates.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.ImageUrl != null)
+            .Select(p => new LegacyReference { Type = "certificate", Id = p.Id, Url = p.ImageUrl,
+                Markdown = null, DiagramUrl = null, Json = null }));
 
     // Use the application's existing query filters: they include category visibility
     // and disclosure. Do not duplicate, cache, or bypass those rules here.
@@ -97,8 +158,6 @@ public sealed class UploadAccessPolicy(AppDbContext db, IConfiguration configura
         "homelab_post" or "homelab_topology" => db.HomelabPosts.AnyAsync(p => p.Id == id, ct),
         "blog_post" => db.BlogPosts.AnyAsync(p => p.Id == id, ct),
         "team_project" => db.TeamProjects.AnyAsync(p => p.Id == id, ct),
-        "page" => db.Pages.AnyAsync(p => p.Id == id, ct),
-        "certificate" => db.Certificates.AnyAsync(p => p.Id == id, ct),
         _ => Task.FromResult(false)
     };
 
@@ -110,7 +169,7 @@ public sealed class UploadAccessPolicy(AppDbContext db, IConfiguration configura
     }
 
     private bool TopologyRefersTo(string? json, string path) =>
-        NetworkTopologyJsonService.TryNormalize(json, out var topology, out _) &&
+        !string.IsNullOrEmpty(json) && NetworkTopologyJsonService.TryNormalize(json, out var topology, out _) &&
         topology?.Nodes.Any(n => RefersTo(n.IconUrl, path) || RefersTo(n.StandaloneImageUrl, path)) == true;
 
     private bool MarkdownRefersTo(string? markdown, string path) =>

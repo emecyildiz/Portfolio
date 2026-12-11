@@ -1,10 +1,12 @@
 using System.Net;
+using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
@@ -17,14 +19,34 @@ using Portfolio.Models.Enums;
 using Portfolio.Services;
 
 var baseline = args.Contains("--baseline");
+var queryBaseline = args.Contains("--query-baseline");
+var usePostgres = args.Contains("--postgres");
+if (baseline && (queryBaseline || usePostgres))
+    throw new ArgumentException("The historical baseline is separate from the access-policy checks.");
+var commands = new QueryCounter();
 var root = Path.Combine(Path.GetTempPath(), "media-access-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(Path.Combine(root, "uploads", "project", "1"));
 await File.WriteAllTextAsync(Path.Combine(root, "uploads", "project", "1", "sample.png"), "synthetic-private-image");
 await File.WriteAllTextAsync(Path.Combine(root, "style.css"), "body{}");
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = root });
 builder.Logging.ClearProviders();
+builder.Logging.AddSimpleConsole();
+builder.Logging.SetMinimumLevel(LogLevel.Error);
 builder.WebHost.UseUrls("http://127.0.0.1:0");
-builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite("Data Source=" + Path.Combine(root, "fixture.db")));
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (usePostgres)
+    {
+        // Only the dedicated network alias and newly created synthetic database are allowed.
+        var password = Environment.GetEnvironmentVariable("LEGACY_UPLOAD_TEST_DB_PASSWORD");
+        if (password is null || !System.Text.RegularExpressions.Regex.IsMatch(password, "^[A-Fa-f0-9]{32}$"))
+            throw new InvalidOperationException("An isolated PostgreSQL fixture password is required.");
+        options.UseNpgsql($"Host=legacy-media-db;Database=legacy_media_fixture;Username=legacy_media_fixture;Password={password};Timeout=5");
+    }
+    else
+        options.UseSqlite("Data Source=" + Path.Combine(root, "fixture.db"));
+    options.AddInterceptors(commands);
+});
 builder.Configuration["MediaStorage:PublicOrigins:0"] = "https://emecworks.com";
 builder.Configuration["MediaStorage:PublicOrigins:1"] = "https://www.emecworks.com";
 if (!baseline)
@@ -207,6 +229,73 @@ try
         });
         foreach (var path in new[] { "/uploads/pages/cover.png", "/uploads/certificates/badge.png", "/uploads/schematics/circuit.pdf", "/uploads/diagrams/map.png", "/uploads/markdown/image.png" }) await Expect(path, HttpStatusCode.NotFound);
 
+        // Count queries through real HTTP requests for normal public/draft/ownerless fixtures.
+        const string budgetPath = "/uploads/legacy/query-budget.png";
+        await WriteAsset(budgetPath);
+        await Edit(db =>
+        {
+            db.Pages.Add(new Page { Id = 40, Title = "Query budget", Slug = "query-budget",
+                Status = VisibilityStatus.Public, CoverImageUrl = budgetPath });
+            // IDs can coincide across types; the two owners still count separately.
+            db.Certificates.Add(new Certificate { Id = 40, Title = "Second public owner",
+                Status = VisibilityStatus.Public, ImageUrl = budgetPath });
+            return Task.CompletedTask;
+        });
+        commands.Reset();
+        await Expect(budgetPath, HttpStatusCode.OK);
+        var publicQueries = commands.Count;
+        await Edit(async db =>
+        {
+            var certificate = await db.Certificates.IgnoreQueryFilters().SingleAsync(c => c.Id == 40);
+            certificate.Status = VisibilityStatus.Draft;
+        });
+        commands.Reset();
+        await Expect(budgetPath, HttpStatusCode.NotFound);
+        var draftQueries = commands.Count;
+        commands.Reset();
+        await Expect(budgetPath, HttpStatusCode.OK, admin: true);
+        Check(commands.Count == 0, "authenticated previews do not query legacy authorization");
+        await Edit(db =>
+        {
+            db.Pages.Remove(new Page { Id = 40 });
+            db.Certificates.Remove(new Certificate { Id = 40 });
+            return Task.CompletedTask;
+        });
+        commands.Reset();
+        await Expect(budgetPath, HttpStatusCode.NotFound);
+        var ownerlessQueries = commands.Count;
+        await Edit(db =>
+        {
+            db.Pages.Add(new Page { Id = 42, Title = "Public alias", Slug = "public-alias",
+                Status = VisibilityStatus.Public, Content = "![img](../uploads/legacy/query-budget.png)" });
+            db.Media.Add(new Media { EntityType = "retired_type", EntityId = 42, Url = budgetPath });
+            return Task.CompletedTask;
+        });
+        await Expect(budgetPath, HttpStatusCode.NotFound);
+        Console.WriteLine($"Legacy authorization SQL calls ({(usePostgres ? "PostgreSQL" : "SQLite")}): public={publicQueries}, shared draft={draftQueries}, ownerless={ownerlessQueries}");
+        if (!queryBaseline)
+        {
+            Check(publicQueries == 2 && draftQueries == 2, "legacy owners and their filtered visibility use two SQL reads");
+            Check(ownerlessQueries == 1, "ownerless legacy files need only the reference query");
+        }
+
+        const string categoryPath = "/uploads/legacy/category-budget.png";
+        await WriteAsset(categoryPath);
+        await Edit(db =>
+        {
+            db.Categories.Add(new Category { Id = 44, Name = "Category check", Slug = "category-check" });
+            db.Projects.Add(new Project { Id = 44, CategoryId = 44, Title = "Category check", Slug = "category-check",
+                Status = VisibilityStatus.Public, CoverImageUrl = "/uploads/legacy/category%2Dbudget.png" });
+            return Task.CompletedTask;
+        });
+        await Expect(categoryPath, HttpStatusCode.OK);
+        await Edit(async db => (await db.Categories.SingleAsync(c => c.Id == 44)).IsPrivate = true);
+        await Expect(categoryPath, HttpStatusCode.NotFound);
+        // Delete the child before its category to keep fixture cleanup independent
+        // of provider cascade behavior and detached entity ordering.
+        await Edit(db => { db.Projects.Remove(new Project { Id = 44 }); return Task.CompletedTask; });
+        await Edit(db => { db.Categories.Remove(new Category { Id = 44 }); return Task.CompletedTask; });
+
         // Legacy ownership is canonicalized independently of request Host. A private
         // relative/absolute alias must not disappear from a shared file's owners.
         await WriteAsset("/uploads/legacy/shared.png");
@@ -321,4 +410,19 @@ finally
 {
     await app.StopAsync();
     // Leave the disposable fixture directory to OS temp cleanup; no recursive delete.
+}
+
+sealed class QueryCounter : DbCommandInterceptor
+{
+    private int reads;
+    public int Count => Volatile.Read(ref reads);
+    public void Reset() => Interlocked.Exchange(ref reads, 0);
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref reads);
+        return ValueTask.FromResult(result);
+    }
 }
