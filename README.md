@@ -111,7 +111,7 @@ docker compose down
 
 ## Build without Docker
 
-The application can also be built with the .NET 8 SDK and Node.js:
+The application can also be built with the .NET 10 SDK and Node.js:
 
 ```powershell
 npm ci

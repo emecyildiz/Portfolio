@@ -185,7 +185,7 @@ if (builder.Environment.IsProduction())
         // Production Compose exposes Kestrel only on 127.0.0.1 and the
         // internal Docker network. Caddy supplies a sanitized, single-hop
         // X-Forwarded-For value based on its trusted-proxy configuration.
-        options.KnownNetworks.Clear();
+        options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
     });
 }

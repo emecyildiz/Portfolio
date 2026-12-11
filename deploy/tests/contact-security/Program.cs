@@ -38,6 +38,19 @@ TurnstileOptions ValidOptions() => new()
     ExpectedHostname = "emecworks.com", ExpectedAction = "contact"
 };
 
+if (args is ["--verified-inquiry-only"])
+{
+    await using var f = await Fixture.Create();
+    f.Handler.Body = Fixture.Success;
+    await f.Submit(81, "synthetic-verified-inquiry");
+    var accepted = await f.Db.ContactMessages.SingleAsync();
+    Check(accepted.TicketNumber != Guid.Empty, "verified inquiry has a durable ticket");
+    Check(await f.Db.TicketEmailOutboxes.CountAsync() == 1, "verified inquiry queues one email without delivery");
+    Check(await f.Controller.TrackTicket(accepted.TicketNumber.ToString()) is ViewResult, "verified ticket is trackable");
+    Console.WriteLine($"PASS: {checks} accepted inquiry checks with mocked Turnstile and no external email.");
+    return;
+}
+
 if (baseline)
 {
     Check(!InvalidConfiguration(new TurnstileOptions(), true), "original production permits disabled verification");
