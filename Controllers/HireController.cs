@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Portfolio.Data;
+using Portfolio.Middleware;
 using Portfolio.Models;
 using Portfolio.Models.Enums;
 using Portfolio.Models.ViewModels;
@@ -9,6 +10,7 @@ using Portfolio.Services;
 
 namespace Portfolio.Controllers;
 
+[AllowTurnstileCsp]
 public class HireController : BaseController
 {
     private const int DailyPerIpSubmissionLimit = 8;

@@ -265,7 +265,7 @@
             }
         </section>
 
-        <form method="post" action="@Url.Action("Delete", "Message", new { area = "Admin", id = Model.Id })" onsubmit="return confirm('Delete this message permanently? This action cannot be undone.');">
+        <form method="post" action="@Url.Action("Delete", "Message", new { area = "Admin", id = Model.Id })" data-confirm-submit="Delete this message permanently? This action cannot be undone.">
             @Html.AntiForgeryToken()
             <button type="submit" class="focus-ring w-full border border-rose-300/20 px-5 py-3 text-sm text-rose-300 transition hover:bg-rose-300/10">Delete message</button>
         </form>

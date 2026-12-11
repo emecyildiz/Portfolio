@@ -120,7 +120,7 @@
 </div>
 
 @section Scripts {
-    <script>
+    <script csp-nonce>
         let footerLinks = @Html.Raw(ViewBag.FooterLinksJson ?? "[]");
 
         const footerLinksContainer = document.getElementById('footer-links-container');

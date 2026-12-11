@@ -36,7 +36,7 @@
                 <p class="mt-7 max-w-3xl text-lg leading-8 text-slate-400">I take on selected cybersecurity, network infrastructure, software, and electronics work with a clear scope, documented decisions, and practical outcomes.</p>
             </div>
             <div class="flex flex-col gap-3 sm:flex-row lg:flex-col">
-                <button type="button" onclick="openTrackModal()" class="focus-ring inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-5 py-3.5 text-sm font-medium text-slate-300 transition hover:border-cyan/30 hover:text-white">Track a request <span aria-hidden="true">→</span></button>
+                <button type="button" data-hire-action="track-open" class="focus-ring inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-5 py-3.5 text-sm font-medium text-slate-300 transition hover:border-cyan/30 hover:text-white">Track a request <span aria-hidden="true">→</span></button>
                 @if (hasSafeCvUrl)
                 {
                     <a href="@cvUrl" download class="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-signal px-5 py-3.5 text-sm font-semibold text-ink transition hover:bg-white">Download CV <span aria-hidden="true">↓</span></a>
@@ -56,7 +56,7 @@
                         <div class="flex items-start justify-between gap-4"><span class="grid h-10 w-10 place-items-center rounded-lg border border-cyan/20 bg-cyan/[0.05] font-mono text-[10px] text-cyan">@service.SortOrder.ToString("D2")</span>@if (!string.IsNullOrEmpty(service.IconClass)){<i aria-hidden="true" class="@service.IconClass text-cyan"></i>}</div>
                         <h3 class="mt-7 text-xl font-semibold tracking-[-0.02em] text-white">@service.Title</h3>
                         <p class="mt-3 text-sm leading-6 text-slate-500">@service.Description</p>
-                        <button type="button" data-service-id="@service.Id" data-service-title="@service.Title" onclick="selectService(this)" class="focus-ring mt-auto inline-flex w-fit items-center gap-2 rounded-sm pt-7 text-sm font-medium text-cyan transition hover:text-white">Request this service <span aria-hidden="true">→</span></button>
+                        <button type="button" data-service-id="@service.Id" data-service-title="@service.Title" data-hire-action="select-service" class="focus-ring mt-auto inline-flex w-fit items-center gap-2 rounded-sm pt-7 text-sm font-medium text-cyan transition hover:text-white">Request this service <span aria-hidden="true">→</span></button>
                     </article>
                 }
             </div>
@@ -128,7 +128,7 @@
     <div id="trackModal" class="hidden fixed inset-0 z-[80] items-start justify-center overflow-y-auto p-4 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="trackModalTitle" aria-describedby="trackModalDescription" aria-hidden="true">
         <div id="trackModalOverlay" class="fixed inset-0 bg-ink/85 backdrop-blur-sm"></div>
         <div id="trackModalPanel" tabindex="-1" class="technical-frame surface relative my-2 w-full max-w-lg rounded-2xl p-5 sm:my-6 sm:p-8">
-            <button id="trackModalClose" type="button" onclick="closeTrackModal(true)" aria-label="Close request tracking" class="focus-ring absolute right-4 top-4 rounded-md border border-white/10 px-3 py-2 font-mono text-[10px] text-slate-400 transition hover:text-white">Close</button>
+            <button id="trackModalClose" type="button" data-hire-action="track-close" aria-label="Close request tracking" class="focus-ring absolute right-4 top-4 rounded-md border border-white/10 px-3 py-2 font-mono text-[10px] text-slate-400 transition hover:text-white">Close</button>
             <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan">Request channel</p>
             <h2 id="trackModalTitle" class="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white">Track a request</h2>
             <p id="trackModalDescription" class="mt-3 text-sm leading-6 text-slate-500">Paste the ticket number generated when the request was submitted.</p>
@@ -142,7 +142,7 @@
                     <div class="mt-3 flex flex-wrap items-center gap-3">
                         <button type="button"
                                 data-ticket-number="@ticketNumber"
-                                onclick="copyTicketNumber(this)"
+                                data-hire-action="ticket-copy"
                                 class="focus-ring rounded-md border border-signal/25 px-3 py-2 text-xs font-medium text-signal transition hover:border-signal/50 hover:bg-signal/[0.06]">
                             Copy ticket number
                         </button>
@@ -191,13 +191,13 @@
             <form method="post" asp-controller="Hire" asp-action="TrackTicket" asp-route-area="" class="mt-6 flex flex-col gap-3 sm:flex-row"><label for="ticketNumber" class="sr-only">Ticket number</label><input id="ticketNumber" name="ticketNumber" value="@trackingInputValue" type="text" required maxlength="36" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000" class="min-w-0 flex-1 rounded-lg border border-white/10 bg-ink/60 px-4 py-3 font-mono text-xs text-white placeholder:text-slate-700 transition focus:border-cyan/40 focus:outline-none" /><button type="submit" class="focus-ring rounded-md bg-signal px-5 py-3 text-sm font-semibold text-ink transition hover:bg-white">Check status</button></form>
             @if (hasProtectedTicket)
             {
-                <button type="button" onclick="closeTrackModal(true)" class="focus-ring mt-4 w-full rounded-md border border-white/10 px-5 py-3 text-sm font-medium text-slate-400 transition hover:border-slate-400 hover:text-white">Continue browsing</button>
+                <button type="button" data-hire-action="track-close" class="focus-ring mt-4 w-full rounded-md border border-white/10 px-5 py-3 text-sm font-medium text-slate-400 transition hover:border-slate-400 hover:text-white">Continue browsing</button>
             }
         </div>
     </div>
 </section>
 
-<script>
+<script csp-nonce>
     let trackModalPreviousFocus = null;
     let trackModalProtected = false;
 
@@ -313,6 +313,16 @@
         }
     });
 
+    document.querySelectorAll('[data-hire-action]').forEach(button => {
+        button.addEventListener('click', () => {
+            switch (button.dataset.hireAction) {
+                case 'track-open': openTrackModal(); break;
+                case 'track-close': closeTrackModal(true); break;
+                case 'select-service': selectService(button); break;
+                case 'ticket-copy': void copyTicketNumber(button); break;
+            }
+        });
+    });
     document.getElementById('trackModalOverlay').addEventListener('click', () => closeTrackModal(false));
     document.addEventListener('keydown', function (event) {
         const modalIsOpen = !document.getElementById('trackModal').classList.contains('hidden');
@@ -322,5 +332,5 @@
 </script>
 @if (turnstile.Enabled)
 {
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <script csp-nonce src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 }

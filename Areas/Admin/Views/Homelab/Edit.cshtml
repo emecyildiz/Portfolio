@@ -104,7 +104,7 @@
                             <h4 class="mt-2 text-base font-semibold text-white">Interactive network map</h4>
                             <p class="admin-hint">Add devices and connections, then drag nodes to save their public positions.</p>
                         </div>
-                        <button type="button" onclick="addDevice()"
+                        <button type="button" data-topology-action="add-device"
                                 class="focus-ring w-fit border border-teal-300/20 px-3 py-2 text-xs text-teal-200 transition hover:bg-teal-300/10">
                             Add device
                         </button>
@@ -124,7 +124,7 @@
                     <div class="border-t border-line pt-5">
                         <div class="mb-4 flex items-center justify-between gap-4">
                             <h4 class="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">Connections</h4>
-                            <button type="button" onclick="addConnection()"
+                            <button type="button" data-topology-action="add-connection"
                                     class="focus-ring border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white">
                                 Add connection
                             </button>
@@ -139,11 +139,11 @@
                                 <p class="admin-hint">Drag devices to set their positions on the public map.</p>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                <button id="public-layout-lock-button" type="button" onclick="togglePublicLayoutLock()" aria-pressed="false"
+                                <button id="public-layout-lock-button" type="button" data-topology-action="toggle-lock" aria-pressed="false"
                                         class="focus-ring w-fit border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white">
                                     Lock public layout
                                 </button>
-                                <button type="button" onclick="resetTopologyLayout()"
+                                <button type="button" data-topology-action="reset-layout"
                                         class="focus-ring w-fit border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white">
                                     Reset to grid
                                 </button>
@@ -234,13 +234,13 @@
 @foreach (var image in images)
 {
     <form id="homelab-cover-@image.Id" method="post" action="@Url.Action("SetCover", "Homelab", new { area = "Admin" })" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="postId" value="@Model.Id" /></form>
-    <form id="homelab-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Homelab", new { area = "Admin" })" onsubmit="return confirm('Delete this image permanently?');" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="postId" value="@Model.Id" /></form>
+    <form id="homelab-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Homelab", new { area = "Admin" })" data-confirm-submit="Delete this image permanently?" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="postId" value="@Model.Id" /></form>
 }
 
 @section Scripts {
 <script src="~/vendor/easymde/easymde.min.js" asp-append-version="true"></script>
 <script src="~/vendor/vis-network/vis-network.min.js" asp-append-version="true"></script>
-<script>
+<script csp-nonce>
     window.createPortfolioMarkdownEditor({
         element: document.getElementById('content-editor'),
         spellChecker: false,
@@ -248,7 +248,7 @@
         toolbar: window.portfolioMarkdownToolbar
     });
 </script>
-<script>
+<script csp-nonce>
     // ============ DATA MODEL ============
     let devices = [];
     let connections = [];
@@ -788,7 +788,7 @@
             return `
             <article class="space-y-4 border border-line bg-raised/50 p-4" data-topology-card="device" data-device-id="${d.id}">
                 <div class="flex items-center justify-between gap-4">
-                    <button type="button" class="focus-ring flex min-w-0 flex-1 items-center gap-3 text-left" onclick="toggleDeviceExpand(${d.id})" aria-expanded="${isExpanded}">
+                    <button type="button" class="focus-ring flex min-w-0 flex-1 items-center gap-3 text-left" data-device-action="toggle" aria-expanded="${isExpanded}">
                         ${iconUrl
                             ? `<img src="${escapeHtml(iconUrl)}" alt="" class="h-9 w-9 border border-line bg-ink object-contain p-1" />`
                             : `<div class="grid h-9 w-9 place-items-center border border-line bg-ink font-mono text-xs text-slate-600">?</div>`
@@ -798,19 +798,19 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
                     </button>
-                    <button type="button" onclick="removeDevice(${d.id})" class="focus-ring shrink-0 text-xs text-rose-300 transition hover:text-white">Remove</button>
+                    <button type="button" data-device-action="remove" class="focus-ring shrink-0 text-xs text-rose-300 transition hover:text-white">Remove</button>
                 </div>
 
                 ${isExpanded ? `
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div data-topology-field-group>
                         <label class="admin-label">Device name</label>
-                        <input value="${escapeHtml(d.label)}" oninput="updateDevice(${d.id}, 'label', this.value, this)"
+                        <input value="${escapeHtml(d.label)}"
                                maxlength="200" data-device-id="${d.id}" data-device-field="label" class="admin-input" />
                     </div>
                     <div data-topology-field-group>
                         <label class="admin-label">Device type</label>
-                        <select onchange="updateDevice(${d.id}, 'deviceType', this.value, this)"
+                        <select
                                 data-device-id="${d.id}" data-device-field="deviceType" class="admin-select">
                             ${['router','switch','firewall','server','pc','laptop','microcontroller','mobile','custom','sensor','audio','antenna'].map(t =>
                                 `<option value="${t}" ${d.deviceType === t ? 'selected' : ''}>${t}</option>`
@@ -822,7 +822,7 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div data-topology-field-group>
                             <label class="admin-label">Choose from icon library</label>
-                            <select onchange="selectLibraryIcon(${d.id}, this.value, this)"
+                            <select data-device-change="pick-icon"
                                 data-device-id="${d.id}" data-device-field="iconUrl" class="admin-select">
                                 <option value="">-- Select --</option>
                                 ${iconLibrary.map(icon =>
@@ -833,7 +833,7 @@
                         <div data-topology-field-group>
                             <label class="admin-label">Or upload a file</label>
                             <input type="file" accept="image/png,image/webp"
-                                onchange="uploadDeviceIcon(${d.id}, this)"
+                                data-device-change="upload-icon"
                                 data-device-id="${d.id}" data-device-field="iconUrl"
                                 class="focus-ring w-full border border-line bg-ink p-2 text-xs text-slate-400 file:mr-3 file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-slate-300 hover:file:bg-line" />
                         </div>
@@ -841,7 +841,7 @@
 
                 <div data-topology-field-group>
                     <label class="admin-label">Link to an electronics project <span class="font-normal text-slate-600">(optional)</span></label>
-                    <select onchange="updateDevice(${d.id}, 'linkedProjectSlug', this.value, this)"
+                    <select
                             data-device-id="${d.id}" data-device-field="linkedProjectSlug" class="admin-select">
                         <option value="">Not linked — enter details manually</option>
                         ${electronicsProjects.map(p =>
@@ -859,19 +859,19 @@
                                 <img src="${escapeHtml(deviceImageUrl)}" alt="" class="h-16 w-20 shrink-0 object-cover" />
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-xs text-slate-400">Photo ready</p>
-                                    <button type="button" onclick="removeDeviceImage(${d.id})" class="mt-1 text-xs text-rose-300 transition hover:text-white">Remove photo</button>
+                                    <button type="button" data-device-action="remove-image" class="mt-1 text-xs text-rose-300 transition hover:text-white">Remove photo</button>
                                 </div>
                             </div>
                         ` : ''}
                         <input type="file" accept="image/jpeg,image/png,image/webp"
-                               onchange="uploadDeviceImage(${d.id}, this)"
+                               data-device-change="upload-image"
                                data-device-id="${d.id}" data-device-field="standaloneImageUrl"
                                class="focus-ring w-full border border-line bg-ink p-2 text-xs text-slate-400 file:mr-3 file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-slate-300 hover:file:bg-line" />
                         <p class="admin-hint">Shown in public device details. JPEG, PNG or WebP; maximum 5 MB.</p>
                     </div>
                     <div data-topology-field-group>
                         <label class="admin-label">Public hardware summary <span class="font-normal text-slate-600">(manual)</span></label>
-                        <input value="${escapeHtml(d.standaloneHardware || '')}" oninput="updateDevice(${d.id}, 'standaloneHardware', this.value, this)"
+                        <input value="${escapeHtml(d.standaloneHardware || '')}"
                                maxlength="2000" data-device-id="${d.id}" data-device-field="standaloneHardware"
                                placeholder="Model or component summary; omit serial numbers"
                                class="admin-input" />
@@ -882,12 +882,12 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div data-topology-field-group>
                         <label class="admin-label">Short description <span class="font-normal text-slate-600">(shown on hover)</span></label>
-                        <input value="${escapeHtml(d.shortInfo || '')}" oninput="updateDevice(${d.id}, 'shortInfo', this.value, this)"
+                        <input value="${escapeHtml(d.shortInfo || '')}"
                                maxlength="500" data-device-id="${d.id}" data-device-field="shortInfo" class="admin-input" />
                     </div>
                     <div data-topology-field-group>
                         <label class="admin-label">Public network label <span class="font-normal text-slate-600">(optional)</span></label>
-                        <input value="${escapeHtml(d.ipAddress || '')}" oninput="updateDevice(${d.id}, 'ipAddress', this.value, this)"
+                        <input value="${escapeHtml(d.ipAddress || '')}"
                                maxlength="100" data-device-id="${d.id}" data-device-field="ipAddress"
                                placeholder="Management VLAN or 10.20.x.x"
                                class="admin-input font-mono" />
@@ -897,7 +897,7 @@
 
                 <div data-topology-field-group>
                     <label class="admin-label">Role in the homelab</label>
-                    <input value="${escapeHtml(d.homelabRole || '')}" oninput="updateDevice(${d.id}, 'homelabRole', this.value, this)"
+                    <input value="${escapeHtml(d.homelabRole || '')}"
                            maxlength="500" data-device-id="${d.id}" data-device-field="homelabRole"
                            placeholder="What does it do on this network?"
                            class="admin-input" />
@@ -905,7 +905,7 @@
 
                 <div data-topology-field-group>
                     <label class="admin-label">Public notes</label>
-                    <textarea oninput="updateDevice(${d.id}, 'homelabNotes', this.value, this)" rows="2" maxlength="5000"
+                    <textarea rows="2" maxlength="5000"
                               data-device-id="${d.id}" data-device-field="homelabNotes" class="admin-textarea">${escapeHtml(d.homelabNotes || '')}</textarea>
                     <p class="admin-hint">Describe purpose and design decisions, not operational access details.</p>
                 </div>
@@ -959,20 +959,20 @@
         container.innerHTML = connections.map((c, i) => `
             <div class="grid gap-2 border border-line bg-raised/50 p-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,8rem)_minmax(0,8rem)_auto] sm:items-center" data-topology-card="connection" data-connection-index="${i}">
                 <div data-topology-field-group>
-                <select onchange="updateConnection(${i}, 'from', this.value, this)"
+                <select
                         data-connection-index="${i}" data-connection-field="from" class="admin-select text-xs">
                     ${devices.map(d => `<option value="${d.id}" ${c.from === d.id ? 'selected' : ''}>${escapeHtml(d.label || 'Unnamed')}</option>`).join('')}
                 </select>
                 </div>
                 <span class="hidden text-xs text-slate-600 sm:inline">→</span>
                 <div data-topology-field-group>
-                <select onchange="updateConnection(${i}, 'to', this.value, this)"
+                <select
                         data-connection-index="${i}" data-connection-field="to" class="admin-select text-xs">
                     ${devices.map(d => `<option value="${d.id}" ${c.to === d.id ? 'selected' : ''}>${escapeHtml(d.label || 'Unnamed')}</option>`).join('')}
                 </select>
                 </div>
                 <div data-topology-field-group>
-                <select onchange="updateConnection(${i}, 'connectionType', this.value, this)"
+                <select
                         data-connection-index="${i}" data-connection-field="connectionType" class="admin-select text-xs">
                     ${['ethernet','wifi','usb','power','other'].map(t =>
                         `<option value="${t}" ${c.connectionType === t ? 'selected' : ''}>${t}</option>`
@@ -980,16 +980,84 @@
                 </select>
                 </div>
                 <div data-topology-field-group>
-                <input value="${escapeHtml(c.label || '')}" oninput="updateConnection(${i}, 'label', this.value, this)"
+                <input value="${escapeHtml(c.label || '')}"
                        maxlength="200" data-connection-index="${i}" data-connection-field="label"
                        placeholder="Label (optional)"
                        class="admin-input text-xs" />
                 </div>
-                <button type="button" onclick="removeConnection(${i})"
+                <button type="button" data-connection-action="remove"
                         class="focus-ring px-2 text-xs text-rose-300 transition hover:text-white" aria-label="Remove connection">Remove</button>
             </div>
         `).join('');
     }
+
+    const topologyActions = new Map([
+        ['add-device', addDevice], ['add-connection', addConnection],
+        ['toggle-lock', togglePublicLayoutLock], ['reset-layout', resetTopologyLayout]
+    ]);
+    document.querySelectorAll('[data-topology-action]').forEach(button => {
+        const action = topologyActions.get(button.dataset.topologyAction);
+        if (action) button.addEventListener('click', action);
+    });
+
+    const deviceInputs = new Set(['label', 'standaloneHardware', 'shortInfo', 'ipAddress', 'homelabRole', 'homelabNotes']);
+    const deviceControls = document.getElementById('devices-container');
+    deviceControls.addEventListener('click', event => {
+        const button = event.target.closest('[data-device-action]');
+        if (!button) return;
+        const id = Number(button.closest('[data-topology-card="device"]')?.dataset.deviceId);
+        if (!Number.isInteger(id) || !devices.some(device => device.id === id)) return;
+        switch (button.dataset.deviceAction) {
+            case 'toggle': toggleDeviceExpand(id); break;
+            case 'remove': removeDevice(id); break;
+            case 'remove-image': removeDeviceImage(id); break;
+        }
+    });
+    deviceControls.addEventListener('input', event => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return;
+        const id = Number(input.dataset.deviceId);
+        if (Number.isInteger(id) && deviceInputs.has(input.dataset.deviceField)) {
+            updateDevice(id, input.dataset.deviceField, input.value, input);
+        }
+    });
+    deviceControls.addEventListener('change', event => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement)) return;
+        const id = Number(input.dataset.deviceId);
+        if (!Number.isInteger(id)) return;
+        if (input instanceof HTMLSelectElement) {
+            if (input.dataset.deviceChange === 'pick-icon') selectLibraryIcon(id, input.value, input);
+            else if (['deviceType', 'linkedProjectSlug'].includes(input.dataset.deviceField)) {
+                updateDevice(id, input.dataset.deviceField, input.value, input);
+            }
+        } else if (input.type === 'file') {
+            if (input.dataset.deviceChange === 'upload-icon') void uploadDeviceIcon(id, input);
+            if (input.dataset.deviceChange === 'upload-image') void uploadDeviceImage(id, input);
+        }
+    });
+
+    const connectionControls = document.getElementById('connections-container');
+    connectionControls.addEventListener('click', event => {
+        const button = event.target.closest('[data-connection-action="remove"]');
+        if (!button) return;
+        const index = Number(button.closest('[data-connection-index]')?.dataset.connectionIndex);
+        if (Number.isInteger(index) && index >= 0 && index < connections.length) removeConnection(index);
+    });
+    connectionControls.addEventListener('change', event => {
+        const select = event.target;
+        if (!(select instanceof HTMLSelectElement)) return;
+        const index = Number(select.dataset.connectionIndex);
+        if (Number.isInteger(index) && ['from', 'to', 'connectionType'].includes(select.dataset.connectionField)) {
+            updateConnection(index, select.dataset.connectionField, select.value, select);
+        }
+    });
+    connectionControls.addEventListener('input', event => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || input.dataset.connectionField !== 'label') return;
+        const index = Number(input.dataset.connectionIndex);
+        if (Number.isInteger(index)) updateConnection(index, 'label', input.value, input);
+    });
 
         // ============ SAVE ============
     function containsRawNetworkIdentifier(value) {

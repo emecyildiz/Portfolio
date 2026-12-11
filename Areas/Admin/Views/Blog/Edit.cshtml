@@ -144,7 +144,7 @@
         <input type="hidden" name="mediaId" value="@image.Id" />
         <input type="hidden" name="postId" value="@Model.Id" />
     </form>
-    <form id="blog-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Blog", new { area = "Admin" })" onsubmit="return confirm('Delete this image permanently?');" class="hidden">
+    <form id="blog-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Blog", new { area = "Admin" })" data-confirm-submit="Delete this image permanently?" class="hidden">
         @Html.AntiForgeryToken()
         <input type="hidden" name="mediaId" value="@image.Id" />
         <input type="hidden" name="postId" value="@Model.Id" />
@@ -153,7 +153,7 @@
 
 @section Scripts {
     <script src="~/vendor/easymde/easymde.min.js" asp-append-version="true"></script>
-    <script>
+    <script csp-nonce>
         window.createPortfolioMarkdownEditor({
             element: document.getElementById('content-editor'),
             spellChecker: false,

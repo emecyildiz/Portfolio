@@ -164,7 +164,16 @@
         <div class="admin-toast fixed bottom-4 right-4 z-[70] max-w-sm rounded-xl border border-rose-300/20 bg-panel/95 px-5 py-4 text-sm text-rose-200 shadow-panel backdrop-blur" role="alert">@TempData["Error"]</div>
     }
 
-    <script>
+    <script csp-nonce>
+        document.addEventListener('submit', event => {
+            if (!(event.target instanceof HTMLFormElement)) return;
+            const message = event.target.dataset.confirmSubmit;
+            if (message && !window.confirm(message)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+
         window.portfolioEditorContext = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(currentController));
         window.portfolioContentTemplates = {
             Security: `## Overview

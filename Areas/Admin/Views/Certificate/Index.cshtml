@@ -51,7 +51,7 @@
                             <td class="px-5 py-4">
                                 <div class="flex flex-wrap items-center justify-end gap-2">
                                     <a href="@Url.Action("Edit", "Certificate", new { area = "Admin", id = certificate.Id })" class="focus-ring border border-line px-3 py-1.5 text-xs text-slate-400 transition hover:border-slate-500 hover:text-white">Edit</a>
-                                    <form method="post" action="@Url.Action("Delete", "Certificate", new { area = "Admin", id = certificate.Id })" onsubmit="return confirm('Delete this certificate? This action cannot be undone.');">
+                                    <form method="post" action="@Url.Action("Delete", "Certificate", new { area = "Admin", id = certificate.Id })" data-confirm-submit="Delete this certificate? This action cannot be undone.">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="focus-ring border border-rose-300/20 px-3 py-1.5 text-xs text-rose-300 transition hover:bg-rose-300/10">Delete</button>
                                     </form>

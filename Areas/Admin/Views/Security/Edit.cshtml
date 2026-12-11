@@ -153,12 +153,12 @@
 @foreach (var image in images)
 {
     <form id="security-cover-@image.Id" method="post" action="@Url.Action("SetCover", "Security", new { area = "Admin" })" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="researchId" value="@Model.Id" /></form>
-    <form id="security-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Security", new { area = "Admin" })" onsubmit="return confirm('Delete this image permanently?');" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="researchId" value="@Model.Id" /></form>
+    <form id="security-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Security", new { area = "Admin" })" data-confirm-submit="Delete this image permanently?" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="researchId" value="@Model.Id" /></form>
 }
 
 @section Scripts {
     <script src="~/vendor/easymde/easymde.min.js" asp-append-version="true"></script>
-    <script>
+    <script csp-nonce>
         window.createPortfolioMarkdownEditor({
             element: document.getElementById('content-editor'),
             spellChecker: false,

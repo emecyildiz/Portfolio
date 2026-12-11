@@ -76,7 +76,7 @@
                         <span class="inline-flex border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.11em] @priorityClass">@todo.Priority</span>
                         <a href="@Url.Action("Details", "Note", new { area = "Admin", id = todo.Id })" class="focus-ring border border-line px-3 py-1.5 text-xs text-slate-400 transition hover:border-slate-500 hover:text-white">Read</a>
                         <a href="@Url.Action("Edit", "Note", new { area = "Admin", id = todo.Id })" class="focus-ring border border-line px-3 py-1.5 text-xs text-slate-400 transition hover:border-slate-500 hover:text-white">Edit</a>
-                        <form method="post" action="@Url.Action("Delete", "Note", new { area = "Admin", id = todo.Id })" onsubmit="return confirm('Delete this task? This action cannot be undone.');">
+                        <form method="post" action="@Url.Action("Delete", "Note", new { area = "Admin", id = todo.Id })" data-confirm-submit="Delete this task? This action cannot be undone.">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="focus-ring border border-rose-300/20 px-3 py-1.5 text-xs text-rose-300 transition hover:bg-rose-300/10">Delete</button>
                         </form>
@@ -119,7 +119,7 @@
                         <div class="flex shrink-0 items-center gap-2">
                             <a href="@Url.Action("Details", "Note", new { area = "Admin", id = note.Id })" class="focus-ring text-xs text-slate-500 transition hover:text-cyan">Read</a>
                             <a href="@Url.Action("Edit", "Note", new { area = "Admin", id = note.Id })" class="focus-ring text-xs text-slate-500 transition hover:text-white">Edit</a>
-                            <form method="post" action="@Url.Action("Delete", "Note", new { area = "Admin", id = note.Id })" onsubmit="return confirm('Delete this note? This action cannot be undone.');">
+                            <form method="post" action="@Url.Action("Delete", "Note", new { area = "Admin", id = note.Id })" data-confirm-submit="Delete this note? This action cannot be undone.">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="focus-ring text-xs text-rose-400 transition hover:text-rose-200">Delete</button>
                             </form>

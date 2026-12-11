@@ -68,7 +68,7 @@
                                         <button type="submit" class="focus-ring border px-3 py-1.5 text-xs transition @(isPublic ? "border-signal/25 text-signal hover:bg-signal/10" : "border-line text-slate-400 hover:border-slate-500 hover:text-white")">@(isPublic ? "Hide" : "Publish")</button>
                                     </form>
                                     <a href="@Url.Action("Edit", "Homelab", new { area = "Admin", id = post.Id })" class="focus-ring border border-line px-3 py-1.5 text-xs text-slate-400 transition hover:border-slate-500 hover:text-white">Edit</a>
-                                    <form method="post" action="@Url.Action("Delete", "Homelab", new { area = "Admin", id = post.Id })" onsubmit="return confirm('Delete this homelab post? This action cannot be undone.');">
+                                    <form method="post" action="@Url.Action("Delete", "Homelab", new { area = "Admin", id = post.Id })" data-confirm-submit="Delete this homelab post? This action cannot be undone.">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="focus-ring border border-rose-300/20 px-3 py-1.5 text-xs text-rose-300 transition hover:bg-rose-300/10">Delete</button>
                                     </form>

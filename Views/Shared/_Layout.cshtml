@@ -74,7 +74,7 @@
 
     @if (isHomePage)
     {
-        <script type="application/ld+json">
+        <script type="application/ld+json" csp-nonce>
             {
                 "@@context": "https://schema.org",
                 "@@graph": [
@@ -169,7 +169,7 @@
                 <a href="/blog" class="public-nav__link @(currentPath.StartsWith("/blog") ? "is-active" : "")">Notes</a>
                 <a href="/activity" class="public-nav__link @(currentPath.StartsWith("/activity") ? "is-active" : "")">Activity</a>
                 <a href="https://knowledge.emecworks.com/" class="public-nav__link">Knowledge <span aria-hidden="true">↗</span></a>
-                <button type="button" onclick="toggleSearch(true)" class="public-nav__link public-search-button" aria-label="Open search">Search <span aria-hidden="true">⌕</span></button>
+                <button type="button" data-search-toggle="open" class="public-nav__link public-search-button" aria-label="Open search">Search <span aria-hidden="true">⌕</span></button>
                 <a href="/hire" class="public-contact-link @(currentPath.StartsWith("/hire") ? "is-active" : "")">Contact</a>
             </div>
 
@@ -218,7 +218,7 @@
                 }
                 <a href="/activity" class="public-mobile-link @(currentPath.StartsWith("/activity") ? "is-active" : "")">Activity</a>
                 <a href="https://knowledge.emecworks.com/" class="public-mobile-link">Knowledge <span aria-hidden="true">↗</span></a>
-                <button type="button" onclick="toggleSearch(true)" class="public-mobile-link text-left">Search</button>
+                <button type="button" data-search-toggle="open" class="public-mobile-link text-left">Search</button>
                 <a href="/hire" class="public-mobile-contact">Contact / work request</a>
             </div>
         </div>
@@ -231,7 +231,7 @@
                     <p class="archive-label">Archive search</p>
                     <h2 id="searchOverlayTitle">Find projects, research, and notes.</h2>
                 </div>
-                <button type="button" onclick="toggleSearch(false)" aria-label="Close search" class="public-search-close focus-ring">Close / Esc</button>
+                <button type="button" data-search-toggle="close" aria-label="Close search" class="public-search-close focus-ring">Close / Esc</button>
             </div>
             <form method="get" action="/search" class="public-search-form">
                 <label for="searchInput" class="sr-only">Search the portfolio</label>
@@ -269,7 +269,7 @@
 
     <partial name="_AnalyticsConsent" />
 
-    <script>
+    <script csp-nonce>
         let searchPreviousFocus = null;
 
         function trapFocusWithin(container, event) {
@@ -333,6 +333,10 @@
             if (event.target === this) toggleSearch(false);
         });
 
+        document.querySelectorAll('[data-search-toggle]').forEach(button => {
+            button.addEventListener('click', () => toggleSearch(button.dataset.searchToggle === 'open'));
+        });
+
         document.getElementById('mobileMenuBtn').addEventListener('click', function () {
             const mobileMenu = document.getElementById('mobileMenu');
             const isOpen = mobileMenu.classList.toggle('hidden') === false;
@@ -365,6 +369,9 @@
                 consentPanel.setAttribute('aria-hidden', 'false');
                 const firstAction = consentPanel.querySelector('button');
                 if (firstAction) firstAction.focus();
+            });
+            document.querySelectorAll('[data-cookie-preferences-open]').forEach(button => {
+                button.addEventListener('click', () => preferencesButton.click());
             });
         })();
     </script>

@@ -88,7 +88,7 @@ else
             {
                 <p class="mt-5 border border-amber-300/20 bg-amber-300/[0.05] p-4 text-sm leading-6 text-amber-100/80">Generate and store a new set before the remaining codes run out.</p>
             }
-            <form method="post" asp-action="GenerateRecoveryCodes" class="mt-6" onsubmit="return confirm('Generate new recovery codes and invalidate every previous code?');">
+            <form method="post" asp-action="GenerateRecoveryCodes" class="mt-6" data-confirm-submit="Generate new recovery codes and invalidate every previous code?">
                 @Html.AntiForgeryToken()
                 <label for="recoveryCurrentPassword" class="admin-label">Current password</label>
                 <input type="password" name="currentPassword" id="recoveryCurrentPassword" autocomplete="current-password" required class="admin-input mb-4" />
@@ -100,7 +100,7 @@ else
             <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-rose-300">Sensitive action</p>
             <h3 id="authenticator-reset-heading" class="mt-2 text-lg font-semibold text-white">Reset authenticator</h3>
             <p class="mt-2 text-sm leading-6 text-slate-500">This disables the current key. You must configure the new key before signing out or starting another session.</p>
-            <form method="post" asp-action="ResetAuthenticator" class="mt-6" onsubmit="return confirm('Reset the current authenticator key?');">
+            <form method="post" asp-action="ResetAuthenticator" class="mt-6" data-confirm-submit="Reset the current authenticator key?">
                 @Html.AntiForgeryToken()
                 <label for="currentPassword" class="admin-label">Current password</label>
                 <input type="password" name="currentPassword" id="currentPassword" autocomplete="current-password" required class="admin-input" />

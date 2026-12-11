@@ -60,7 +60,7 @@
             <section class="admin-surface p-5 sm:p-6" aria-labelledby="team-members-heading">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div><p class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-600">Contributors</p><h3 id="team-members-heading" class="mt-2 text-lg font-semibold text-white">Team members</h3><p class="admin-hint">Only add profile links that the member has made public.</p></div>
-                    <button type="button" onclick="addMember()" class="focus-ring w-fit border border-orange-300/20 px-3 py-2 text-xs text-orange-200 transition hover:bg-orange-300/10">Add member</button>
+                    <button type="button" data-add-member class="focus-ring w-fit border border-orange-300/20 px-3 py-2 text-xs text-orange-200 transition hover:bg-orange-300/10">Add member</button>
                 </div>
                 <div id="members-container" class="mt-5 space-y-3" aria-live="polite"></div>
             </section>
@@ -114,12 +114,12 @@
 @foreach (var image in images)
 {
     <form id="team-cover-@image.Id" method="post" action="@Url.Action("SetCover", "Team", new { area = "Admin" })" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="projectId" value="@Model.Id" /></form>
-    <form id="team-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Team", new { area = "Admin" })" onsubmit="return confirm('Delete this image permanently?');" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="projectId" value="@Model.Id" /></form>
+    <form id="team-delete-@image.Id" method="post" action="@Url.Action("DeleteImage", "Team", new { area = "Admin" })" data-confirm-submit="Delete this image permanently?" class="hidden">@Html.AntiForgeryToken()<input type="hidden" name="mediaId" value="@image.Id" /><input type="hidden" name="projectId" value="@Model.Id" /></form>
 }
 
 @section Scripts {
     <script src="~/vendor/easymde/easymde.min.js" asp-append-version="true"></script>
-    <script>
+    <script csp-nonce>
         let members = @Html.Raw(membersJson);
         const htmlEscapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -141,12 +141,12 @@
             const container = document.getElementById('members-container');
             container.innerHTML = members.map((member, index) => `
                 <article class="border border-line bg-ink/50 p-4 sm:p-5">
-                    <div class="flex items-center justify-between gap-4"><span class="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">Member ${index + 1}</span><button type="button" onclick="removeMember(${index})" class="focus-ring text-xs text-rose-300 transition hover:text-white">Remove</button></div>
+                    <div class="flex items-center justify-between gap-4"><span class="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">Member ${index + 1}</span><button type="button" data-remove-member="${index}" class="focus-ring text-xs text-rose-300 transition hover:text-white">Remove</button></div>
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                        <div><label class="admin-label" for="member-name-${index}">Full name</label><input id="member-name-${index}" maxlength="200" value="${escapeHtml(member.Name || '')}" oninput="members[${index}].Name = this.value" class="admin-input" autocomplete="name" /></div>
-                        <div><label class="admin-label" for="member-role-${index}">Role</label><input id="member-role-${index}" maxlength="200" value="${escapeHtml(member.Role || '')}" oninput="members[${index}].Role = this.value" class="admin-input" autocomplete="off" /></div>
-                        <div><label class="admin-label" for="member-github-${index}">GitHub URL <span class="font-normal text-slate-600">(optional)</span></label><input id="member-github-${index}" type="url" maxlength="2048" pattern="https://.+" title="Use an HTTPS URL." value="${escapeHtml(member.GithubUrl || '')}" oninput="members[${index}].GithubUrl = this.value" class="admin-input" inputmode="url" autocomplete="url" /></div>
-                        <div><label class="admin-label" for="member-linkedin-${index}">LinkedIn URL <span class="font-normal text-slate-600">(optional)</span></label><input id="member-linkedin-${index}" type="url" maxlength="2048" pattern="https://.+" title="Use an HTTPS URL." value="${escapeHtml(member.LinkedinUrl || '')}" oninput="members[${index}].LinkedinUrl = this.value" class="admin-input" inputmode="url" autocomplete="url" /></div>
+                        <div><label class="admin-label" for="member-name-${index}">Full name</label><input id="member-name-${index}" maxlength="200" value="${escapeHtml(member.Name || '')}" data-member-index="${index}" data-member-field="Name" class="admin-input" autocomplete="name" /></div>
+                        <div><label class="admin-label" for="member-role-${index}">Role</label><input id="member-role-${index}" maxlength="200" value="${escapeHtml(member.Role || '')}" data-member-index="${index}" data-member-field="Role" class="admin-input" autocomplete="off" /></div>
+                        <div><label class="admin-label" for="member-github-${index}">GitHub URL <span class="font-normal text-slate-600">(optional)</span></label><input id="member-github-${index}" type="url" maxlength="2048" pattern="https://.+" title="Use an HTTPS URL." value="${escapeHtml(member.GithubUrl || '')}" data-member-index="${index}" data-member-field="GithubUrl" class="admin-input" inputmode="url" autocomplete="url" /></div>
+                        <div><label class="admin-label" for="member-linkedin-${index}">LinkedIn URL <span class="font-normal text-slate-600">(optional)</span></label><input id="member-linkedin-${index}" type="url" maxlength="2048" pattern="https://.+" title="Use an HTTPS URL." value="${escapeHtml(member.LinkedinUrl || '')}" data-member-index="${index}" data-member-field="LinkedinUrl" class="admin-input" inputmode="url" autocomplete="url" /></div>
                     </div>
                 </article>
             `).join('');
@@ -154,6 +154,23 @@
 
         renderMembers();
 
+        const memberContainer = document.getElementById('members-container');
+        const memberFields = new Set(['Name', 'Role', 'GithubUrl', 'LinkedinUrl']);
+        document.querySelector('[data-add-member]').addEventListener('click', addMember);
+        memberContainer.addEventListener('click', event => {
+            const button = event.target.closest('[data-remove-member]');
+            if (!button) return;
+            const index = Number(button.dataset.removeMember);
+            if (Number.isInteger(index) && index >= 0 && index < members.length) removeMember(index);
+        });
+        memberContainer.addEventListener('input', event => {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement) || !memberFields.has(input.dataset.memberField)) return;
+            const index = Number(input.dataset.memberIndex);
+            if (Number.isInteger(index) && index >= 0 && index < members.length) {
+                members[index][input.dataset.memberField] = input.value;
+            }
+        });
         document.getElementById('mainForm').addEventListener('submit', function() {
             document.getElementById('teamMembersJson').value = JSON.stringify(members);
         });
