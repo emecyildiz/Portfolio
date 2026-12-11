@@ -4,6 +4,9 @@
   "scripts": {
     "assets:build": "tailwindcss -c tailwind.config.js -i Assets/styles/tailwind.css -o wwwroot/css/tailwind.min.css --minify && node Assets/build-client-assets.mjs"
   },
+  "overrides": {
+    "postcss-selector-parser": "6.1.5"
+  },
   "devDependencies": {
     "@fontsource-variable/inter": "5.2.8",
     "@fontsource-variable/space-grotesk": "5.2.10",
